@@ -14,7 +14,7 @@ PHONE_REGEX_PATTERN = re.compile(r"^01\d{9}$")
 EMAIL_REGEX_PATTERN = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$")
 
 
-class Info(Resource):
+class Health(Resource):
     def get(self):
         return {"service": "patient", "status": "UP"}, 200
 

@@ -5,7 +5,7 @@ from flask_restful import Api, Resource
 from config import Config
 from extensions import db, migrate
 from resources import (
-    Info,
+    Health,
     IncrementCompletedVisits,
     PatientAppointments,
     PatientLogin,
@@ -19,7 +19,7 @@ def create_app(config_object=Config):
 
     CORS(app)
     db.init_app(app)
-    migrate.init_app(app, db)
+    # migrate.init_app(app, db)
 
     api = Api(app)
     api.add_resource(RegisterPatient, "/api/patients/register")
@@ -27,7 +27,7 @@ def create_app(config_object=Config):
     api.add_resource(PatientProfile, "/api/patients/<int:patient_id>")
     api.add_resource(PatientAppointments, "/api/patients/<int:patient_id>/appointments")
     api.add_resource(IncrementCompletedVisits, "/api/patients/<int:patient_id>/visits")
-    # api.add_resource(Info, "/info")
+    api.add_resource(Health, "/health")
     return app
 
 
