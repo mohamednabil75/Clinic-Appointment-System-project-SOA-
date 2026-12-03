@@ -39,7 +39,12 @@
   <a href="index.html">Doctors</a>
   <a href="myappointments.html">My appointments</a>
   <a href="doctor.html">Doctor dashboard</a>
-  <a href="login.html">Log out</a>
+<% if (session.getAttribute("patient_id") != null) { %>
+    <a href="Logout">Log out</a>
+<% }%>
+<% if (session.getAttribute("patient_id") == null) { %>
+    <a href="Login">log in</a>
+<% }%>
 </header>
 <main>
 <h1>Register</h1>
@@ -58,7 +63,7 @@
   </label>
   <button type="submit">Register</button>
   <p id="message"></p>
-  <p>Already have an account? <a href="login.jsp">Log in</a></p>
+  <p>Already have an account? <a href="Login">Log in</a></p>
 </form>
 </main>
 
