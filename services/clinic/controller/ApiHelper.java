@@ -29,22 +29,39 @@ public class ApiHelper {
         return apiResponse.body();
     }
 
-    public String getResponse(String endpoint, int port)
+    public HttpResponse<String> getHttpResponse(String endpoint, int port)
             throws IOException, InterruptedException {
-
         if (!endpoint.startsWith("/")) {
-             endpoint = "/" + endpoint;
+            endpoint = "/" + endpoint;
         }
+
         HttpRequest apiRequest = HttpRequest.newBuilder()
                 .uri(URI.create("http://localhost:" + port + endpoint))
+                .header("Accept", "application/json")
                 .GET()
                 .build();
 
-        HttpResponse<String> apiResponse = client.send(
-                apiRequest,
-                HttpResponse.BodyHandlers.ofString()
-        );
+        return client.send(apiRequest, HttpResponse.BodyHandlers.ofString());
+    }
 
-        return apiResponse.body();
+    public HttpResponse<String> putHttpResponse(String endpoint, int port)
+            throws IOException, InterruptedException {
+        if (!endpoint.startsWith("/")) {
+            endpoint = "/" + endpoint;
+        }
+
+        HttpRequest apiRequest = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:" + port + endpoint))
+                .header("Accept", "application/json")
+                .PUT(HttpRequest.BodyPublishers.noBody())
+                .build();
+
+        return client.send(apiRequest, HttpResponse.BodyHandlers.ofString());
+    }
+
+    public String getResponse(String endpoint, int port)
+            throws IOException, InterruptedException {
+
+        return getHttpResponse(endpoint, port).body();
     }
 }
