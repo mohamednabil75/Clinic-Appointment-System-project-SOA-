@@ -23,7 +23,7 @@ public class BookServlet extends HttpServlet {
 
         request.setAttribute("booking", books);
 
-        request.getRequestDispatcher("/html/book.html")
+        request.getRequestDispatcher("/html/book.jsp")
                .forward(request, response);
     }
 }

@@ -23,7 +23,7 @@ public class ConfirmationServlet extends HttpServlet {
 
         request.setAttribute("booking", books);
 
-        request.getRequestDispatcher("/html/book.html")
+        request.getRequestDispatcher("/html/confirmation.jsp")
                .forward(request, response);
-    }x
+    }
 }

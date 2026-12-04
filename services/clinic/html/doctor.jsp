@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Doctors - MediBook-7</title>
 <link rel="stylesheet" href="<%= request.getContextPath() %>/html/style.css">
+<style>
+  .doctor-name-cell { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .slot-link { font-size: 13px; padding: 7px 11px; }
+  .page-intro { color: #53615f; margin-top: -6px; margin-bottom: 20px; }
+</style>
 </head>
 <body>
 <header>
@@ -15,12 +20,13 @@
     <a href="<%= request.getContextPath() %>/Logout">Log out</a>
 <% }%>
 <% if (session.getAttribute("patient_id") == null) { %>
-    <a href="<%= request.getContextPath() %>/Login">log in</a>
+    <a href="<%= request.getContextPath() %>/Login">Log in</a>
 <% }%>
 </header>
 
 <main>
-<h1>Doctors</h1>
+<h1>Find a doctor</h1>
+<p class="page-intro">Choose a doctor to see their available appointment times.</p>
 <form class="box" method="get" action="<%= request.getContextPath() %>/doctors">
   <label for="specialty">Filter by specialty (optional)</label>
   <input id="specialty" type="text" name="specialty"
@@ -32,7 +38,7 @@
 </form>
 <table>
   <thead>
-    <tr><th>Name</th><th>Specialty</th><th>Fee</th><th>Room</th></tr>
+    <tr><th>Doctor</th><th>Specialty</th><th>Fee</th><th>Room</th></tr>
   </thead>
   <tbody id="doctors-list">
     <tr><td colspan="4">Loading doctors...</td></tr>
@@ -45,6 +51,7 @@
 <script>
   const doctorsList = document.getElementById("doctors-list");
   const doctorData = document.getElementById("doctor-data").value;
+  const slotsUrl = "<%= request.getContextPath() %>/slots";
 
   function showMessage(message) {
     const row = doctorsList.insertRow();
@@ -70,7 +77,21 @@
     } else {
       doctors.forEach(function (doctor) {
         const row = doctorsList.insertRow();
-        addCell(row, doctor.name);
+        const nameCell = row.insertCell();
+        nameCell.className = "doctor-name-cell";
+
+        const name = document.createElement("span");
+        name.textContent = doctor.name == null ? "" : String(doctor.name);
+        nameCell.appendChild(name);
+
+        const showSlots = document.createElement("a");
+        showSlots.className = "btn slot-link";
+        showSlots.textContent = "Show slots";
+        showSlots.href = slotsUrl + "?doctor_id="
+          + encodeURIComponent(String(doctor.doctor_id))
+          + "&date=2026-12-27";
+        nameCell.appendChild(showSlots);
+
         addCell(row, doctor.specialty);
 
         const fee = Number(doctor.consultation_fee);

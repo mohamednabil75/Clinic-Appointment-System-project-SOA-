@@ -8,15 +8,14 @@
 </head>
 <body>
 <header>
-  <a class="brand" href="index.html">MediBook-7</a>
-  <a href="index.html">Doctors</a>
-  <a href="myappointments.html">My appointments</a>
-  <a href="doctor.html">Doctor dashboard</a>
+  <a class="brand" href="<%= request.getContextPath() %>/html/index.jsp">MediBook-7</a>
+  <a href="<%= request.getContextPath() %>/doctors">Doctors</a>
+  <a href="<%= request.getContextPath() %>/html/myappointments.jsp">My appointments</a>
 <% if (session.getAttribute("patient_id") != null) { %>
-    <a href="Logout">Log out</a>
+    <a href="<%= request.getContextPath() %>/Logout">Log out</a>
 <% }%>
 <% if (session.getAttribute("patient_id") == null) { %>
-    <a href="Login">log in</a>
+    <a href="<%= request.getContextPath() %>/Login">log in</a>
 <% }%>
 </header>
 <main>
@@ -30,7 +29,7 @@
   <p><b>Total to pay:</b> 135.00 EGP</p>
   <p class="ok">Notification: SENT</p>
 </div>
-<a class="btn" href="myappointments.html">My appointments</a>
+<a class="btn" href="<%= request.getContextPath() %>/html/myappointments.jsp">My appointments</a>
 </main>
 </body>
 </html>
