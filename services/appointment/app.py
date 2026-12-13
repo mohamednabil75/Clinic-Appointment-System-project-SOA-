@@ -61,7 +61,7 @@ def appointment_to_json(row):
     }
 
 
-def call_external_json(method, url, entity_name, json_body=None, not_found_msg=None):
+def call_external_json(method, url, entity_name, json_body=None, not_found_msg=None, timeout=None):
     """
     Call an external service and return (data, error_tuple).
     Maps connection/timeout/unexpected errors to 503 SERVICE_UNAVAILABLE.
@@ -71,7 +71,7 @@ def call_external_json(method, url, entity_name, json_body=None, not_found_msg=N
             method,
             url,
             json=json_body,
-            timeout=config.REQUEST_TIMEOUT_SECONDS,
+            timeout=timeout if timeout is not None else config.REQUEST_TIMEOUT_SECONDS,
         )
     except requests.RequestException as exc:
         app.logger.warning("%s request failed: %s", entity_name, exc)
@@ -173,8 +173,10 @@ def compensate_booking(appointment_id, slot_id):
     Compensate after a failed Billing invoice creation:
     1. Release the reserved slot in Doctor & Schedule Service.
     2. Mark the created appointment as CANCELLED.
+    3. Best-effort cancel any invoice if Billing timed out after creating it.
     """
     doctor_base = config.DOCTOR_SERVICE_URL.rstrip("/")
+    billing_base = config.BILLING_SERVICE_URL.rstrip("/")
     try:
         resp = requests.put(
             f"{doctor_base}/api/slots/{slot_id}/release",
@@ -193,6 +195,14 @@ def compensate_booking(appointment_id, slot_id):
         app.logger.error(
             "Compensation: failed to cancel appointment %s: %s", appointment_id, exc
         )
+
+    try:
+        requests.put(
+            f"{billing_base}/api/billing/invoices/{appointment_id}/cancel",
+            timeout=config.REQUEST_TIMEOUT_SECONDS,
+        )
+    except requests.RequestException:
+        pass
 
 
 def validate_booking_request(data):
@@ -343,6 +353,7 @@ def book_appointment():
             "patient_id": patient_id,
             "doctor_id": doctor_id,
         },
+        timeout=config.COMPOSITE_TIMEOUT_SECONDS,
     )
     if err:
         compensate_booking(appointment_id, slot_id)
@@ -358,7 +369,7 @@ def book_appointment():
         notif_resp = requests.post(
             f"{notification_base}/api/notifications/send",
             json={"appointment_id": appointment_id, "type": "CONFIRMED"},
-            timeout=config.REQUEST_TIMEOUT_SECONDS,
+            timeout=config.COMPOSITE_TIMEOUT_SECONDS,
         )
         if notif_resp.status_code in (200, 201):
             notification_status = "SENT"

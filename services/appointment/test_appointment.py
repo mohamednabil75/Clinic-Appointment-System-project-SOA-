@@ -309,8 +309,9 @@ class AppointmentServiceTests(unittest.TestCase):
 
         self.assertEqual(resp.status_code, 503)
         self.assertEqual(resp.get_json()["error"]["code"], "SERVICE_UNAVAILABLE")
-        mock_put.assert_called_once()
-        self.assertTrue(mock_put.call_args[0][0].endswith("/api/slots/2/release"))
+        called_urls = [c[0][0] for c in mock_put.call_args_list]
+        self.assertTrue(any(u.endswith("/api/slots/2/release") for u in called_urls))
+        self.assertTrue(any(u.endswith("/api/billing/invoices/15/cancel") for u in called_urls))
         self.assertEqual(self.db_state["rows"][15]["status"], "CANCELLED")
 
     # ------------------------------------------------------------------

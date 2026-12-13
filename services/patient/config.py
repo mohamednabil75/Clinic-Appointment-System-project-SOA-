@@ -16,6 +16,6 @@ class Config:
         "BILLING_SERVICE_URL", "http://localhost:5003"
     )
     APPOINTMENT_SERVICE_URL = os.getenv(
-        "APPOINTMENT_SERVICE_URL", "http://localhost:5002"
+        "APPOINTMENT_SERVICE_URL", "http://localhost:5001"
     )
     PORT = int(os.getenv("PORT", "5004"))

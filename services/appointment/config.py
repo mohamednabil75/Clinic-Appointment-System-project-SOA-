@@ -28,4 +28,5 @@ PATIENT_SERVICE_URL = os.getenv("PATIENT_SERVICE_URL", "http://localhost:5004")
 DOCTOR_SERVICE_URL = os.getenv("DOCTOR_SERVICE_URL", "http://localhost:5002")
 BILLING_SERVICE_URL = os.getenv("BILLING_SERVICE_URL", "http://localhost:5003")
 NOTIFICATION_SERVICE_URL = os.getenv("NOTIFICATION_SERVICE_URL", "http://localhost:5005")
-REQUEST_TIMEOUT_SECONDS = 3                       # ground rule 5
+REQUEST_TIMEOUT_SECONDS = int(os.getenv("REQUEST_TIMEOUT_SECONDS", "3"))  # ground rule 5
+COMPOSITE_TIMEOUT_SECONDS = int(os.getenv("COMPOSITE_TIMEOUT_SECONDS", "15"))

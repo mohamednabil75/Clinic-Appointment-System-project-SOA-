@@ -46,6 +46,8 @@ All defaults live in `config.py` and can be overridden via environment variables
 | `DOCTOR_SERVICE_URL` | `http://localhost:5002` | Doctor & Schedule Service base URL |
 | `BILLING_SERVICE_URL` | `http://localhost:5003` | Billing Service base URL |
 | `NOTIFICATION_SERVICE_URL` | `http://localhost:5005` | Notification Service base URL |
+| `REQUEST_TIMEOUT_SECONDS` | `3` | Timeout for single-hop external calls |
+| `COMPOSITE_TIMEOUT_SECONDS` | `15` | Timeout for multi-hop calls (Billing, Notification) |
 
 ## Endpoints
 

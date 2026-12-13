@@ -121,10 +121,10 @@ class PatientAppointments(Resource):
 
         try:
             response = requests.get(
-                "{}/api/appointments/patient/{}".format(
+                "{}/api/appointments".format(
                     current_app.config["APPOINTMENT_SERVICE_URL"].rstrip("/"),
-                    patient_id,
                 ),
+                params={"patient_id": patient_id},
                 timeout=3,
             )
             if response.status_code != 200:
