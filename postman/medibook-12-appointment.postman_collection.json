@@ -1,0 +1,196 @@
+{
+  "info": {
+    "name": "MediBook-12 - Appointment Service",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "appointment_url",
+      "value": "http://localhost:5001"
+    }
+  ],
+  "item": [
+    {
+      "name": "Appointment Service (5001)",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{appointment_url}}/health",
+              "host": ["{{appointment_url}}"],
+              "path": ["health"]
+            },
+            "description": "200 {service: appointment, status: UP}"
+          }
+        },
+        {
+          "name": "Book appointment - successful case",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": 3,\n  \"doctor_id\": 1,\n  \"slot_id\": 2,\n  \"reason\": \"Regular checkup\"\n}"
+            },
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/book",
+              "host": ["{{appointment_url}}"],
+              "path": ["api", "appointments", "book"]
+            },
+            "description": "201 Created with appointment_id, status CONFIRMED, doctor, slot, invoice, and notification"
+          }
+        },
+        {
+          "name": "Book appointment - invalid request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": -1,\n  \"doctor_id\": 1,\n  \"slot_id\": 2,\n  \"reason\": \"\"\n}"
+            },
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/book",
+              "host": ["{{appointment_url}}"],
+              "path": ["api", "appointments", "book"]
+            },
+            "description": "400 VALIDATION_ERROR"
+          }
+        },
+        {
+          "name": "Book appointment - patient not found",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": 9999,\n  \"doctor_id\": 1,\n  \"slot_id\": 2,\n  \"reason\": \"Regular checkup\"\n}"
+            },
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/book",
+              "host": ["{{appointment_url}}"],
+              "path": ["api", "appointments", "book"]
+            },
+            "description": "404 NOT_FOUND"
+          }
+        },
+        {
+          "name": "Book appointment - slot not found",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": 3,\n  \"doctor_id\": 1,\n  \"slot_id\": 9999,\n  \"reason\": \"Regular checkup\"\n}"
+            },
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/book",
+              "host": ["{{appointment_url}}"],
+              "path": ["api", "appointments", "book"]
+            },
+            "description": "404 NOT_FOUND"
+          }
+        },
+        {
+          "name": "Book appointment - doctor mismatch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": 3,\n  \"doctor_id\": 2,\n  \"slot_id\": 2,\n  \"reason\": \"Regular checkup\"\n}"
+            },
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/book",
+              "host": ["{{appointment_url}}"],
+              "path": ["api", "appointments", "book"]
+            },
+            "description": "400 VALIDATION_ERROR when slot does not belong to requested doctor"
+          }
+        },
+        {
+          "name": "Book appointment - unavailable slot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": 3,\n  \"doctor_id\": 1,\n  \"slot_id\": 2,\n  \"reason\": \"Regular checkup\"\n}"
+            },
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/book",
+              "host": ["{{appointment_url}}"],
+              "path": ["api", "appointments", "book"]
+            },
+            "description": "409 SLOT_NOT_AVAILABLE when slot is already booked"
+          }
+        },
+        {
+          "name": "Get appointment by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/1",
+              "host": ["{{appointment_url}}"],
+              "path": ["api", "appointments", "1"]
+            },
+            "description": "200 appointment object, or 404 NOT_FOUND"
+          }
+        },
+        {
+          "name": "Get patient appointments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments?patient_id=3",
+              "host": ["{{appointment_url}}"],
+              "path": ["api", "appointments"],
+              "query": [
+                {
+                  "key": "patient_id",
+                  "value": "3"
+                }
+              ]
+            },
+            "description": "200 list of appointments ordered newest first, or 400 VALIDATION_ERROR"
+          }
+        }
+      ]
+    }
+  ]
+}
