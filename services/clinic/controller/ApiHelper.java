@@ -12,6 +12,11 @@ public class ApiHelper {
 
     public String postResponse(String endpoint, int port, String json)
             throws IOException, InterruptedException {
+        return postHttpResponse(endpoint, port, json).body();
+    }
+
+    public HttpResponse<String> postHttpResponse(String endpoint, int port, String json)
+            throws IOException, InterruptedException {
         if (!endpoint.startsWith("/")) {
              endpoint = "/" + endpoint;
         }
@@ -21,22 +26,25 @@ public class ApiHelper {
                 .POST(HttpRequest.BodyPublishers.ofString(json))
                 .build();
 
-        HttpResponse<String> apiResponse = client.send(
+        return client.send(
                 apiRequest,
                 HttpResponse.BodyHandlers.ofString()
         );
-
-        return apiResponse.body();
     }
 
     public HttpResponse<String> getHttpResponse(String endpoint, int port)
+            throws IOException, InterruptedException {
+        return getHttpResponse(endpoint, "localhost", port);
+    }
+
+    public HttpResponse<String> getHttpResponse(String endpoint, String host, int port)
             throws IOException, InterruptedException {
         if (!endpoint.startsWith("/")) {
             endpoint = "/" + endpoint;
         }
 
         HttpRequest apiRequest = HttpRequest.newBuilder()
-                .uri(URI.create("http://localhost:" + port + endpoint))
+                .uri(URI.create("http://" + host + ":" + port + endpoint))
                 .header("Accept", "application/json")
                 .GET()
                 .build();
