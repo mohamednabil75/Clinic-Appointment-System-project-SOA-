@@ -50,6 +50,14 @@ class FakeCursor:
             self.db_state["rows"][new_id] = row
             self.lastrowid = new_id
             self.rowcount = 1
+        elif normalized.startswith("UPDATE appointments SET status = %s WHERE appointment_id = %s AND status = %s"):
+            status, appt_id, expected_status = params
+            row = self.db_state["rows"].get(appt_id)
+            if row and row["status"] == expected_status:
+                row["status"] = status
+                self.rowcount = 1
+            else:
+                self.rowcount = 0
         elif normalized.startswith("UPDATE appointments SET status = %s WHERE appointment_id = %s"):
             status, appt_id = params
             if appt_id in self.db_state["rows"]:
@@ -61,6 +69,21 @@ class FakeCursor:
             appt_id = params[0]
             row = self.db_state["rows"].get(appt_id)
             self._results = [dict(row)] if row else []
+        elif "FROM appointments WHERE doctor_id = %s AND patient_id = %s" in normalized:
+            doctor_id, patient_id = params
+            matching = [
+                dict(r) for r in self.db_state["rows"].values()
+                if r["doctor_id"] == doctor_id and r["patient_id"] == patient_id
+            ]
+            matching.sort(key=lambda r: r["appointment_id"])
+            self._results = matching
+        elif "FROM appointments WHERE doctor_id = %s" in normalized:
+            doctor_id = params[0]
+            matching = [
+                dict(r) for r in self.db_state["rows"].values() if r["doctor_id"] == doctor_id
+            ]
+            matching.sort(key=lambda r: r["appointment_id"])
+            self._results = matching
         elif "FROM appointments WHERE patient_id = %s" in normalized:
             patient_id = params[0]
             matching = [
@@ -434,6 +457,245 @@ class AppointmentServiceTests(unittest.TestCase):
         body = resp.get_json()
         self.assertEqual(body["error"]["code"], "SERVICE_UNAVAILABLE")
         self.assertNotIn("Traceback", resp.get_data(as_text=True))
+
+    # ------------------------------------------------------------------
+    # Phase 3: Cancellation
+    # ------------------------------------------------------------------
+    def _seed_row(self, appt_id=15, patient_id=3, doctor_id=1, slot_id=2, status="CONFIRMED"):
+        self.db_state["rows"][appt_id] = {
+            "appointment_id": appt_id,
+            "patient_id": patient_id,
+            "doctor_id": doctor_id,
+            "slot_id": slot_id,
+            "reason": "Checkup",
+            "status": status,
+            "created_at": datetime(2026, 12, 13, 10, 0, 0),
+            "updated_at": datetime(2026, 12, 13, 10, 0, 0),
+        }
+
+    @patch("app.requests.post")
+    @patch("app.requests.put")
+    @patch("app.get_connection")
+    def test_cancel_appointment_success_and_repeat_conflict(self, mock_conn, mock_put, mock_post):
+        mock_conn.side_effect = self._fake_conn
+        self._seed_row(15, status="CONFIRMED")
+        mock_put.side_effect = [
+            make_response(200, {"slot_id": 2, "status": "AVAILABLE"}),
+            make_response(200, {"appointment_id": 15, "status": "CANCELLED"}),
+        ]
+        mock_post.return_value = make_response(201, {"logged": 2})
+
+        resp = self.client.put("/api/appointments/15/cancel")
+        self.assertEqual(resp.status_code, 200)
+        body = resp.get_json()
+        self.assertEqual(body["status"], "CANCELLED")
+        self.assertEqual(body["notification"], "SENT")
+        self.assertEqual(mock_put.call_count, 2)
+
+        # Repeated cancellation must return 409 without repeating side effects
+        resp2 = self.client.put("/api/appointments/15/cancel")
+        self.assertEqual(resp2.status_code, 409)
+        self.assertEqual(resp2.get_json()["error"]["code"], "INVALID_STATUS")
+        self.assertEqual(mock_put.call_count, 2)
+        self.assertEqual(mock_post.call_count, 1)
+
+    @patch("app.get_connection")
+    def test_cancel_appointment_not_found(self, mock_conn):
+        mock_conn.side_effect = self._fake_conn
+        resp = self.client.put("/api/appointments/999/cancel")
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp.get_json()["error"]["code"], "NOT_FOUND")
+
+    @patch("app.requests.put")
+    @patch("app.get_connection")
+    def test_cancel_completed_appointment_returns_409(self, mock_conn, mock_put):
+        mock_conn.side_effect = self._fake_conn
+        self._seed_row(15, status="COMPLETED")
+        resp = self.client.put("/api/appointments/15/cancel")
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.get_json()["error"]["code"], "INVALID_STATUS")
+        mock_put.assert_not_called()
+
+    @patch("app.requests.put")
+    @patch("app.get_connection")
+    def test_cancel_slot_release_failure_returns_503(self, mock_conn, mock_put):
+        mock_conn.side_effect = self._fake_conn
+        self._seed_row(15, status="CONFIRMED")
+        mock_put.side_effect = requests.ConnectionError("doctor down")
+        resp = self.client.put("/api/appointments/15/cancel")
+        self.assertEqual(resp.status_code, 503)
+        self.assertEqual(self.db_state["rows"][15]["status"], "CONFIRMED")
+
+    @patch("app.requests.put")
+    @patch("app.get_connection")
+    def test_cancel_billing_failure_re_reserves_slot_and_returns_503(self, mock_conn, mock_put):
+        mock_conn.side_effect = self._fake_conn
+        self._seed_row(15, status="CONFIRMED")
+        mock_put.side_effect = [
+            make_response(200, {"slot_id": 2, "status": "AVAILABLE"}),
+            make_response(503, {"error": {"code": "SERVICE_UNAVAILABLE"}}),
+            make_response(200, {"slot_id": 2, "status": "BOOKED"}),
+        ]
+        resp = self.client.put("/api/appointments/15/cancel")
+        self.assertEqual(resp.status_code, 503)
+        self.assertEqual(self.db_state["rows"][15]["status"], "CONFIRMED")
+        self.assertTrue(mock_put.call_args_list[2][0][0].endswith("/api/slots/2/reserve"))
+
+    @patch("app.requests.post")
+    @patch("app.requests.put")
+    @patch("app.get_connection")
+    def test_cancel_notification_failure_still_returns_200(self, mock_conn, mock_put, mock_post):
+        mock_conn.side_effect = self._fake_conn
+        self._seed_row(15, status="CONFIRMED")
+        mock_put.side_effect = [
+            make_response(200, {"slot_id": 2, "status": "AVAILABLE"}),
+            make_response(200, {"appointment_id": 15, "status": "CANCELLED"}),
+        ]
+        mock_post.side_effect = requests.Timeout("notif down")
+        resp = self.client.put("/api/appointments/15/cancel")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.get_json()["status"], "CANCELLED")
+        self.assertEqual(resp.get_json()["notification"], "FAILED")
+
+    # ------------------------------------------------------------------
+    # Phase 3: Completion
+    # ------------------------------------------------------------------
+    @patch("app.requests.post")
+    @patch("app.requests.put")
+    @patch("app.get_connection")
+    def test_complete_appointment_success_and_repeat_conflict(self, mock_conn, mock_put, mock_post):
+        mock_conn.side_effect = self._fake_conn
+        self._seed_row(15, status="CONFIRMED")
+        mock_put.return_value = make_response(200, {"patient_id": 3, "completed_visits": 1})
+        mock_post.return_value = make_response(201, {"logged": 2})
+
+        resp = self.client.put("/api/appointments/15/complete")
+        self.assertEqual(resp.status_code, 200)
+        body = resp.get_json()
+        self.assertEqual(body["status"], "COMPLETED")
+        self.assertEqual(body["completed_visits"], 1)
+        self.assertEqual(body["notification"], "SENT")
+        mock_put.assert_called_once()
+
+        # Repeated completion must return 409 and never increment visits again
+        resp2 = self.client.put("/api/appointments/15/complete")
+        self.assertEqual(resp2.status_code, 409)
+        self.assertEqual(resp2.get_json()["error"]["code"], "INVALID_STATUS")
+        mock_put.assert_called_once()
+
+    @patch("app.get_connection")
+    def test_complete_appointment_not_found(self, mock_conn):
+        mock_conn.side_effect = self._fake_conn
+        resp = self.client.put("/api/appointments/999/complete")
+        self.assertEqual(resp.status_code, 404)
+
+    @patch("app.requests.put")
+    @patch("app.get_connection")
+    def test_complete_cancelled_appointment_returns_409(self, mock_conn, mock_put):
+        mock_conn.side_effect = self._fake_conn
+        self._seed_row(15, status="CANCELLED")
+        resp = self.client.put("/api/appointments/15/complete")
+        self.assertEqual(resp.status_code, 409)
+        mock_put.assert_not_called()
+
+    @patch("app.requests.put")
+    @patch("app.get_connection")
+    def test_complete_patient_service_failure_reverts_status_and_returns_503(self, mock_conn, mock_put):
+        mock_conn.side_effect = self._fake_conn
+        self._seed_row(15, status="CONFIRMED")
+        mock_put.side_effect = requests.ConnectionError("patient down")
+        resp = self.client.put("/api/appointments/15/complete")
+        self.assertEqual(resp.status_code, 503)
+        self.assertEqual(self.db_state["rows"][15]["status"], "CONFIRMED")
+
+    @patch("app.requests.post")
+    @patch("app.requests.put")
+    @patch("app.get_connection")
+    def test_complete_notification_failure_still_returns_200(self, mock_conn, mock_put, mock_post):
+        mock_conn.side_effect = self._fake_conn
+        self._seed_row(15, status="CONFIRMED")
+        mock_put.return_value = make_response(200, {"patient_id": 3, "completed_visits": 2})
+        mock_post.side_effect = requests.ConnectionError("notif down")
+        resp = self.client.put("/api/appointments/15/complete")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.get_json()["status"], "COMPLETED")
+        self.assertEqual(resp.get_json()["notification"], "FAILED")
+
+    # ------------------------------------------------------------------
+    # Phase 3: Doctor + Date Retrieval (F1)
+    # ------------------------------------------------------------------
+    @patch("app.requests.request")
+    @patch("app.get_connection")
+    def test_list_appointments_by_doctor_and_date(self, mock_conn, mock_request):
+        mock_conn.side_effect = self._fake_conn
+        self._seed_row(15, patient_id=3, doctor_id=1, slot_id=2, status="CONFIRMED")
+        self._seed_row(16, patient_id=4, doctor_id=1, slot_id=3, status="COMPLETED")
+        self._seed_row(17, patient_id=3, doctor_id=1, slot_id=4, status="CONFIRMED")
+
+        def req_side_effect(method, url, json=None, timeout=None):
+            if url.endswith("/api/slots/2"):
+                return make_response(200, {"slot_id": 2, "slot_date": "2026-12-27", "start_time": "10:30"})
+            if url.endswith("/api/slots/3"):
+                return make_response(200, {"slot_id": 3, "slot_date": "2026-12-27", "start_time": "10:00"})
+            if url.endswith("/api/slots/4"):
+                return make_response(200, {"slot_id": 4, "slot_date": "2026-12-28", "start_time": "11:00"})
+            if url.endswith("/api/patients/3"):
+                return make_response(200, {"patient_id": 3, "name": "Sara Ali"})
+            if url.endswith("/api/patients/4"):
+                return make_response(200, {"patient_id": 4, "name": "Omar Hassan"})
+            raise AssertionError(f"Unexpected call {url}")
+
+        mock_request.side_effect = req_side_effect
+
+        resp = self.client.get("/api/appointments?doctor_id=1&date=2026-12-27")
+        self.assertEqual(resp.status_code, 200)
+        items = resp.get_json()
+        self.assertEqual([i["appointment_id"] for i in items], [16, 15])
+        self.assertEqual(items[0]["patient_name"], "Omar Hassan")
+        self.assertEqual(items[0]["start_time"], "10:00")
+        self.assertEqual(items[1]["patient_name"], "Sara Ali")
+        self.assertEqual(items[1]["start_time"], "10:30")
+
+    @patch("app.get_connection")
+    def test_list_appointments_by_doctor_and_date_empty(self, mock_conn):
+        mock_conn.side_effect = self._fake_conn
+        resp = self.client.get("/api/appointments?doctor_id=1&date=2026-12-27")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.get_json(), [])
+
+    def test_list_appointments_doctor_date_validation_errors(self):
+        for query in (
+            "?doctor_id=1",
+            "?date=2026-12-27",
+            "?doctor_id=0&date=2026-12-27",
+            "?doctor_id=abc&date=2026-12-27",
+            "?doctor_id=1&date=27-12-2026",
+            "?doctor_id=1&date=2026-12-27&patient_id=0",
+        ):
+            resp = self.client.get(f"/api/appointments{query}")
+            self.assertEqual(resp.status_code, 400, f"Failed for {query}")
+            self.assertEqual(resp.get_json()["error"]["code"], "VALIDATION_ERROR")
+
+    @patch("app.requests.request")
+    @patch("app.get_connection")
+    def test_list_appointments_doctor_service_unavailable(self, mock_conn, mock_request):
+        mock_conn.side_effect = self._fake_conn
+        self._seed_row(15, patient_id=3, doctor_id=1, slot_id=2)
+        mock_request.side_effect = requests.ConnectionError("doctor down")
+        resp = self.client.get("/api/appointments?doctor_id=1&date=2026-12-27")
+        self.assertEqual(resp.status_code, 503)
+
+    @patch("app.requests.request")
+    @patch("app.get_connection")
+    def test_list_appointments_patient_service_unavailable(self, mock_conn, mock_request):
+        mock_conn.side_effect = self._fake_conn
+        self._seed_row(15, patient_id=3, doctor_id=1, slot_id=2)
+        mock_request.side_effect = [
+            make_response(200, {"slot_id": 2, "slot_date": "2026-12-27", "start_time": "10:30"}),
+            requests.Timeout("patient down"),
+        ]
+        resp = self.client.get("/api/appointments?doctor_id=1&date=2026-12-27")
+        self.assertEqual(resp.status_code, 503)
 
 
 if __name__ == "__main__":

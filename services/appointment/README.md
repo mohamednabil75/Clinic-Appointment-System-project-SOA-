@@ -57,6 +57,9 @@ All defaults live in `config.py` and can be overridden via environment variables
 | `POST` | `/api/appointments/book` | Book an appointment (Phase 2) | `400`, `404`, `409`, `503` |
 | `GET` | `/api/appointments/{appointment_id}` | Get appointment by ID | `400`, `404`, `503` |
 | `GET` | `/api/appointments?patient_id=3` | List patient appointments (newest first) | `400`, `503` |
+| `GET` | `/api/appointments?doctor_id=1&date=YYYY-MM-DD` | List doctor appointments on date (Phase 3 F1) | `400`, `503` |
+| `PUT` | `/api/appointments/{appointment_id}/cancel` | Cancel a CONFIRMED appointment (Phase 3) | `400`, `404`, `409`, `503` |
+| `PUT` | `/api/appointments/{appointment_id}/complete` | Complete a CONFIRMED appointment (Phase 3) | `400`, `404`, `409`, `503` |
 
 Every error returns:
 ```json
@@ -136,3 +139,27 @@ Returns a `200 OK` JSON array of appointment objects for the specified patient, 
 7. Send confirmation notification via `POST /api/notifications/send` with `{"appointment_id": ..., "type": "CONFIRMED"}`.
    - **Non-fatal on Notification failure**: if Notification Service fails, the booking still succeeds (`201 Created`) with `"notification": "FAILED"`.
 8. Return `201 Created` with the booking summary.
+
+## Cancellation Flow (`PUT /api/appointments/{appointment_id}/cancel`)
+
+1. Verify the appointment exists (`404` if not found) and has status `CONFIRMED` (`409 INVALID_STATUS` otherwise).
+2. Release the slot via `PUT /api/slots/{slot_id}/release` (`503` on failure).
+3. Cancel the invoice via `PUT /api/billing/invoices/{appointment_id}/cancel` (re-reserves the slot and returns `503` on failure).
+4. Atomically update appointment status to `CANCELLED` (`WHERE status = 'CONFIRMED'`).
+5. Send `CANCELLED` notification via `POST /api/notifications/send` (non-fatal: `"notification": "FAILED"` if unreachable).
+6. Return `200 OK` with the updated appointment.
+
+## Completion Flow (`PUT /api/appointments/{appointment_id}/complete`)
+
+1. Verify the appointment exists (`404` if not found) and has status `CONFIRMED` (`409 INVALID_STATUS` otherwise).
+2. Atomically transition status `CONFIRMED` → `COMPLETED` so repeated/concurrent calls cannot double-increment visits.
+3. Increment patient completed visits via `PUT /api/patients/{patient_id}/visits` (reverts status to `CONFIRMED` and returns `503` on failure).
+4. Send `COMPLETED` notification via `POST /api/notifications/send` (non-fatal: `"notification": "FAILED"` if unreachable).
+5. Return `200 OK` with the updated appointment and `completed_visits`.
+
+## Doctor Dashboard Retrieval (`GET /api/appointments?doctor_id=1&date=YYYY-MM-DD`)
+
+1. Validate `doctor_id` (positive integer) and `date` (`YYYY-MM-DD`).
+2. Query `appointments` for `doctor_id` (no direct queries to other services' tables).
+3. Fetch slot details via `GET /api/slots/{slot_id}` and filter by `slot_date == date`.
+4. Fetch patient names via `GET /api/patients/{patient_id}`, sort by `start_time`, and return `200 OK`.
