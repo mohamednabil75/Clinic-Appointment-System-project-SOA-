@@ -50,6 +50,11 @@ String appointmentsError = request.getAttribute("appointmentsError") == null
   .detail-value { color: #294441; font-size: 14px; overflow-wrap: anywhere; }
   .reason-detail { grid-column: 1 / -1; }
   .timestamps { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #edf1f0; color: #7a8987; font-size: 12px; }
+  .appointment-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+  .appointment-actions .btn { margin: 0; }
+  .cancel-button { background: #a64c3c; }
+  .cancel-button:hover { background: #873d31; }
+  .action-message { color: #984b3c; font-size: 13px; }
   .state-card { padding: 32px 20px; border: 1px dashed #cbd9d6; border-radius: 12px; color: #657673; text-align: center; }
   .state-card strong { display: block; margin-bottom: 6px; color: #294441; font-size: 16px; }
   .state-card.error { border-color: #efc8c0; background: #fff8f6; color: #984b3c; }
@@ -192,6 +197,65 @@ String appointmentsError = request.getAttribute("appointmentsError") == null
     timestamps.append(created, updated);
 
     card.append(top, details, timestamps);
+    if (status === "CONFIRMED") {
+      const actions = document.createElement("div");
+      actions.className = "appointment-actions";
+
+      const rescheduleLink = document.createElement("a");
+      rescheduleLink.className = "btn";
+      rescheduleLink.textContent = "Reschedule";
+      const rescheduleQuery = new URLSearchParams({
+        doctor_id: String(appointment.doctor_id),
+        reschedule_appointment_id: String(appointment.appointment_id),
+        reason: String(appointment.reason || "")
+      });
+      rescheduleLink.href = "<%= request.getContextPath() %>/slots?" + rescheduleQuery;
+
+      const cancelButton = document.createElement("button");
+      cancelButton.type = "button";
+      cancelButton.className = "btn cancel-button";
+      cancelButton.textContent = "Cancel";
+
+      const actionMessage = document.createElement("span");
+      actionMessage.className = "action-message";
+      actionMessage.setAttribute("role", "status");
+
+      cancelButton.addEventListener("click", async function () {
+        if (!window.confirm("Cancel appointment #" + appointment.appointment_id + "?")) {
+          return;
+        }
+        cancelButton.disabled = true;
+        actionMessage.textContent = "Canceling appointment...";
+        try {
+          const response = await fetch("<%= request.getContextPath() %>/myappointments", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({
+              appointment_id: String(appointment.appointment_id)
+            })
+          });
+          const responseText = await response.text();
+          let result = {};
+          try {
+            result = responseText ? JSON.parse(responseText) : {};
+          } catch (error) {
+            throw new Error("Unexpected response from the appointment service.");
+          }
+          if (!response.ok) {
+            throw new Error(result.error && result.error.message
+              ? result.error.message
+              : "Could not cancel this appointment.");
+          }
+          window.location.reload();
+        } catch (error) {
+          actionMessage.textContent = error.message || "Could not cancel this appointment.";
+          cancelButton.disabled = false;
+        }
+      });
+
+      actions.append(rescheduleLink, cancelButton, actionMessage);
+      card.appendChild(actions);
+    }
     return card;
   }
 

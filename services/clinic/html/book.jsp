@@ -16,7 +16,24 @@ String doctorId = request.getParameter("doctor_id");
 String slotId = request.getParameter("slot_id");
 String date = request.getParameter("date");
 String startTime = request.getParameter("start_time");
+String rescheduleAppointmentId = request.getParameter("reschedule_appointment_id");
+String reason = request.getParameter("reason");
+reason = reason == null ? "" : reason;
 String selectionError = null;
+if (rescheduleAppointmentId != null && !rescheduleAppointmentId.trim().isEmpty()) {
+    try {
+        int parsedAppointmentId = Integer.parseInt(rescheduleAppointmentId.trim());
+        if (parsedAppointmentId <= 0) {
+            throw new NumberFormatException();
+        }
+        rescheduleAppointmentId = Integer.toString(parsedAppointmentId);
+    } catch (NumberFormatException e) {
+        rescheduleAppointmentId = "";
+        selectionError = "Choose a valid appointment to reschedule.";
+    }
+} else {
+    rescheduleAppointmentId = "";
+}
 try {
     int parsedDoctorId = Integer.parseInt(doctorId == null ? "" : doctorId.trim());
     int parsedSlotId = Integer.parseInt(slotId == null ? "" : slotId.trim());
@@ -55,7 +72,7 @@ String room = escapeHtml(request.getParameter("room"));
 <% }%>
 </header>
 <main>
-<h1>Book appointment</h1>
+<h1><%= rescheduleAppointmentId.isEmpty() ? "Book appointment" : "Reschedule appointment" %></h1>
 <% if (selectionError != null) { %>
 <p class="error"><%= selectionError %></p>
 <a class="btn" href="<%= request.getContextPath() %>/slots">Choose an available time</a>
@@ -84,7 +101,8 @@ String room = escapeHtml(request.getParameter("room"));
 <form class="box" method="post" action="<%= request.getContextPath() %>/book">
   <input type="hidden" name="doctor_id" value="<%= doctorId %>">
   <input type="hidden" name="slot_id" value="<%= slotId %>">
-  <label>Reason for visit <textarea name="reason" rows="3" required></textarea></label>
+  <input type="hidden" name="reschedule_appointment_id" value="<%= rescheduleAppointmentId %>">
+  <label>Reason for visit <textarea name="reason" rows="3" required><%= escapeHtml(reason) %></textarea></label>
   <button id="confirm-booking" type="submit" disabled>Confirm booking</button>
 </form>
 <% } %>

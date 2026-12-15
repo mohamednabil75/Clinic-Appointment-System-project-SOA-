@@ -14,6 +14,10 @@ private String escapeHtml(String value) {
 <%
 String bookingResponse = (String) request.getAttribute("bookingResponse");
 String bookingError = (String) request.getAttribute("bookingError");
+boolean rescheduleCompleted = Boolean.TRUE.equals(
+        request.getAttribute("rescheduleCompleted"));
+boolean reschedulePartialFailure = Boolean.TRUE.equals(
+        request.getAttribute("reschedulePartialFailure"));
 %>
 <!DOCTYPE html>
 <html lang="en">
@@ -35,8 +39,10 @@ String bookingError = (String) request.getAttribute("bookingError");
 <% } %>
 </header>
 <main>
-<h1 id="confirmation-heading"><%= bookingResponse == null ? "Booking not completed" : "Booking confirmed" %></h1>
-<p id="booking-error" class="error"<%= bookingResponse == null ? "" : " hidden" %>><%= escapeHtml(bookingError) %></p>
+<h1 id="confirmation-heading"><%= bookingResponse == null ? "Booking not completed" :
+        rescheduleCompleted ? "Appointment rescheduled" :
+        reschedulePartialFailure ? "Reschedule needs attention" : "Booking confirmed" %></h1>
+<p id="booking-error" class="error"<%= bookingError == null || bookingError.isEmpty() ? " hidden" : "" %>><%= escapeHtml(bookingError) %></p>
 <div id="confirmation-details" class="box" hidden>
   <p><b>Appointment number:</b> <span id="appointment-id"></span></p>
   <p><b>Status:</b> <span id="appointment-status"></span></p>
@@ -108,7 +114,7 @@ String bookingError = (String) request.getAttribute("bookingError");
       setText("booking-fee", formatPrice(booking.invoice.booking_fee));
       setText("notification", "Notification: " + booking.notification);
       document.getElementById("confirmation-details").hidden = false;
-      error.hidden = true;
+      error.hidden = !error.textContent.trim();
     } catch (exception) {
       heading.textContent = "Booking confirmation unavailable";
       error.textContent = exception.message || "Unable to display the booking confirmation.";

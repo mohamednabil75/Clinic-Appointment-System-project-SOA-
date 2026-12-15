@@ -146,7 +146,7 @@ Returns a `200 OK` JSON array of appointment objects for the specified patient, 
 2. Release the slot via `PUT /api/slots/{slot_id}/release` (`503` on failure).
 3. Cancel the invoice via `PUT /api/billing/invoices/{appointment_id}/cancel` (re-reserves the slot and returns `503` on failure).
 4. Atomically update appointment status to `CANCELLED` (`WHERE status = 'CONFIRMED'`).
-5. Send `CANCELLED` notification via `POST /api/notifications/send` (non-fatal: `"notification": "FAILED"` if unreachable).
+5. Send a `CANCELLED` notification via `POST /api/notifications/send` (non-fatal: `"notification": "FAILED"` if unreachable). For rescheduling, pass `?notification_type=RESCHEDULED` so the old appointment receives a `RESCHEDULED` notification instead.
 6. Return `200 OK` with the updated appointment.
 
 ## Completion Flow (`PUT /api/appointments/{appointment_id}/complete`)

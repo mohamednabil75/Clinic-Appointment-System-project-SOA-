@@ -109,6 +109,10 @@ if ("slots".equals(request.getParameter("ajax"))) {
         action="<%= request.getContextPath() %>/book">
     <input id="booking-doctor-id" type="hidden" name="doctor_id">
     <input id="booking-slot-id" type="hidden" name="slot_id">
+    <input id="booking-reschedule-appointment-id" type="hidden"
+           name="reschedule_appointment_id"
+           value="<%= request.getAttribute("rescheduleAppointmentId") == null ? "" : request.getAttribute("rescheduleAppointmentId") %>">
+    <input id="booking-reason" type="hidden" name="reason">
     <input id="booking-date" type="hidden" name="date">
     <input id="booking-start-time" type="hidden" name="start_time">
     <input id="booking-doctor-name" type="hidden" name="doctor_name">
@@ -120,6 +124,9 @@ if ("slots".equals(request.getParameter("ajax"))) {
   <p class="box">Please <a href="<%= request.getContextPath() %>/Login">log in</a> to book an appointment.</p>
 <% } %>
 
+  <textarea id="reschedule-reason-data" hidden style="display: none"><%= request.getAttribute("rescheduleReason") == null ? "" :
+          request.getAttribute("rescheduleReason").toString()
+                  .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") %></textarea>
   <textarea id="doctors-data" hidden style="display: none"><%= request.getAttribute("doctorsJson") == null ? "[]" :
           request.getAttribute("doctorsJson").toString()
                   .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") %></textarea>
@@ -143,6 +150,7 @@ if ("slots".equals(request.getParameter("ajax"))) {
   const selectedSlotMessage = document.getElementById("selected-slot");
   const bookingForm = document.getElementById("booking-form");
   const bookingButton = document.getElementById("booking-button");
+  const rescheduleReason = document.getElementById("reschedule-reason-data").value;
   let doctors = [];
   let selectedDoctor = null;
   let slotsRequestId = 0;
@@ -289,6 +297,7 @@ if ("slots".equals(request.getParameter("ajax"))) {
         if (bookingForm) {
           document.getElementById("booking-doctor-id").value = doctorId;
           document.getElementById("booking-slot-id").value = String(slot.slot_id);
+          document.getElementById("booking-reason").value = rescheduleReason;
           document.getElementById("booking-date").value = date;
           document.getElementById("booking-start-time").value = slot.start_time;
           document.getElementById("booking-doctor-name").value =

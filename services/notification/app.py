@@ -121,7 +121,7 @@ def send_notification():
     appointment_id = data.get("appointment_id")
     notification_type = data.get("type")
 
-    types = ["CONFIRMED", "CANCELLED", "COMPLETED"]
+    types = ["CONFIRMED", "CANCELLED", "COMPLETED", "RESCHEDULED"]
 
     if type(appointment_id) is not int or appointment_id <= 0:
         return error("VALIDATION_ERROR", "Invalid appointment id", 400)

@@ -454,6 +454,12 @@ def cancel_appointment(appointment_id):
     if appointment_id <= 0:
         return error_response(400, "VALIDATION_ERROR", "appointment_id must be a positive integer")
 
+    notification_type = request.args.get("notification_type", "CANCELLED")
+    if notification_type not in ("CANCELLED", "RESCHEDULED"):
+        return error_response(
+            400, "VALIDATION_ERROR", "notification_type must be CANCELLED or RESCHEDULED"
+        )
+
     row = fetch_one(
         "SELECT appointment_id, patient_id, doctor_id, slot_id, reason, status, "
         "created_at, updated_at FROM appointments WHERE appointment_id = %s",
@@ -516,8 +522,8 @@ def cancel_appointment(appointment_id):
     if affected == 0:
         return error_response(409, "INVALID_STATUS", "Appointment is no longer CONFIRMED")
 
-    # 4. Send CANCELLED notification (non-fatal)
-    notification_status = send_notification(appointment_id, "CANCELLED")
+    # 4. Send cancellation or reschedule notification (non-fatal)
+    notification_status = send_notification(appointment_id, notification_type)
 
     updated = fetch_one(
         "SELECT appointment_id, patient_id, doctor_id, slot_id, reason, status, "

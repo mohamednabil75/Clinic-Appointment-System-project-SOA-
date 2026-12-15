@@ -44,6 +44,22 @@ public class SlotsServlet extends HttpServlet {
             }
         }
 
+        String rescheduleId = request.getParameter("reschedule_appointment_id");
+        if (rescheduleId != null && !rescheduleId.trim().isEmpty()) {
+            try {
+                int parsedAppointmentId = Integer.parseInt(rescheduleId.trim());
+                if (parsedAppointmentId <= 0) {
+                    throw new NumberFormatException();
+                }
+                rescheduleId = Integer.toString(parsedAppointmentId);
+            } catch (NumberFormatException e) {
+                rescheduleId = "";
+                selectionError = "Please choose a valid appointment to reschedule.";
+            }
+        } else {
+            rescheduleId = "";
+        }
+
         try {
             ApiHelper helper = new ApiHelper();
             String doctorsJson = helper.getResponse("/api/doctors", 5002);
@@ -60,6 +76,9 @@ public class SlotsServlet extends HttpServlet {
             request.setAttribute("doctorId", doctorId);
             request.setAttribute("date", date);
             request.setAttribute("selectionError", selectionError);
+            request.setAttribute("rescheduleAppointmentId", rescheduleId);
+            request.setAttribute("rescheduleReason",
+                    rescheduleId.isEmpty() ? "" : request.getParameter("reason"));
             request.getRequestDispatcher("/html/slots.jsp")
                     .forward(request, response);
         } catch (InterruptedException e) {

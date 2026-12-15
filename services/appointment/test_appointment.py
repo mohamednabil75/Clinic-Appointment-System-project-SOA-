@@ -557,6 +557,41 @@ class AppointmentServiceTests(unittest.TestCase):
         self.assertEqual(resp.get_json()["status"], "CANCELLED")
         self.assertEqual(resp.get_json()["notification"], "FAILED")
 
+    @patch("app.requests.post")
+    @patch("app.requests.put")
+    @patch("app.get_connection")
+    def test_reschedule_sends_rescheduled_notification(self, mock_conn, mock_put, mock_post):
+        mock_conn.side_effect = self._fake_conn
+        self._seed_row(34, status="CONFIRMED")
+        mock_put.side_effect = [
+            make_response(200, {"slot_id": 2, "status": "AVAILABLE"}),
+            make_response(200, {"appointment_id": 34, "status": "CANCELLED"}),
+        ]
+        mock_post.return_value = make_response(201, {"logged": 2})
+
+        resp = self.client.put(
+            "/api/appointments/34/cancel?notification_type=RESCHEDULED")
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.get_json()["status"], "CANCELLED")
+        self.assertEqual(resp.get_json()["notification"], "SENT")
+        self.assertEqual(
+            mock_post.call_args.kwargs["json"],
+            {"appointment_id": 34, "type": "RESCHEDULED"},
+        )
+
+    @patch("app.get_connection")
+    def test_cancel_rejects_unknown_notification_type_before_side_effects(self, mock_conn):
+        mock_conn.side_effect = self._fake_conn
+        self._seed_row(34, status="CONFIRMED")
+
+        resp = self.client.put(
+            "/api/appointments/34/cancel?notification_type=UNKNOWN")
+
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.get_json()["error"]["code"], "VALIDATION_ERROR")
+        self.assertEqual(self.db_state["rows"][34]["status"], "CONFIRMED")
+
     # ------------------------------------------------------------------
     # Phase 3: Completion
     # ------------------------------------------------------------------
