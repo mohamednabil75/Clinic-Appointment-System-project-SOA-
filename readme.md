@@ -1,13 +1,16 @@
 # clinic system
 ## Team Members
 
-| Name | Student ID | Responsibility 
-| Mohamed Nabil Elsaied | 20230358 | Tomcat java
-| nour hany | 20230447 | Billing
-| hana wagdy | 20230459 | Notfication
-| asmaa hussien | 20231021 | Appointment
-| amany hussien | 20231026 | Doctor & schedule services
-| seif eldeen anwar | 20231082 | Patient
+
+| Name | Student ID | Responsibility |
+|---|---|---|
+| Mohamed Nabil Elsaied | 20230358 | Tomcat Java |
+| Nour Hany | 20230447 | Billing |
+| Hana Wagdy | 20230459 | Notification |
+| Asmaa Hussien | 20231021 | Appointment |
+| Amany Hussien | 20231026 | Doctor & Schedule Services |
+| Seif Eldeen Anwar | 20231082 | Patient |
+
 
 ## how to run 
   
