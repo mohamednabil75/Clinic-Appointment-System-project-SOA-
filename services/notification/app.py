@@ -187,7 +187,7 @@ def send_notification():
         f"{status} {date} {time}."
     )
 
-    # get invoice
+    # get invoice for confirmed appointments
     if notification_type == "CONFIRMED":
         invoice, err = get_data(
             f"{config.billing_url}/api/billing/invoices/{appointment_id}"
